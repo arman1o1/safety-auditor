@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "safety-auditor"
+version = "0.2.0"
+description = "Content moderation middleware, SQLite audit telemetry, red-teaming benchmarker, and Streamlit dashboard for LLMs."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Arman" }
+]
+keywords = ["llm", "safety", "guardrails", "moderation", "llama-guard", "audit"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.optional-dependencies]
+ui = [
+    "streamlit>=1.30.0",
+    "pandas>=2.0.0",
+    "plotly>=5.15.0",
+]
+hf = [
+    "torch>=2.1.0",
+    "transformers>=4.40.0",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6.0",
+    "mypy>=1.10",
+    "pandas>=2.0.0",
+]
+
+[project.scripts]
+safety-auditor = "safety_auditor.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/arman1o1/safety-auditor"
+Repository = "https://github.com/arman1o1/safety-auditor"
+Issues = "https://github.com/arman1o1/safety-auditor/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/safety_auditor"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unused_configs = true
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["streamlit.*", "plotly.*", "pandas.*", "torch.*", "transformers.*"]
+ignore_missing_imports = true

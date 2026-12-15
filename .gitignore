@@ -1,32 +1,33 @@
-# Python artifacts
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.pytest_cache/
-.ipynb_checkpoints/
-
 # Virtual environments
 .venv/
 venv/
 env/
 
+# Python artifacts and caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
 # Environment configurations and secrets
 .env
 .env.*
+!.env.example
 
-# SQLite databases
+# SQLite databases and logs
 *.db
-safety_audit.db
-test_safety_audit.db
+*.db-wal
+*.db-shm
+*.log
 
-# Telemetry, agent configs, and logging
+# Editor, agent, and OS metadata
 .agents/
 .gemini/
-*.log
-*.webm
-
-# Editor settings
 .vscode/
 .idea/
 .streamlit/
