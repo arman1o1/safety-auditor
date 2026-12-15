@@ -1,76 +1,88 @@
 # LLM Safety Auditor
 
-This project implements a content moderation and auditing framework for Large Language Models (LLMs) to detect safety violations (e.g., violent crimes, hate speech, cyberattacks, self-harm) at input and output checkpoints.
+Content moderation middleware, SQLite audit telemetry, red-teaming benchmarker, and optional Streamlit dashboard for auditing Large Language Model inputs and outputs.
 
-## Overview
+## Architecture
 
-The system operates as an interception middleware that filters chat transactions using safety model classifiers. It logs interactions into a local SQLite telemetry database, aggregates safety metrics, and provides an interactive Streamlit dashboard featuring sandbox chat moderation and an automated red-teaming benchmark simulator.
-
-## Project Structure
-
-```
-├── requirements.txt    # Package dependencies
-├── utils.py            # Safety categories, response parsers, and benchmark datasets
-├── auditor.py          # SQLite audit logger, fallback classifier, and metrics calculator
-├── middleware.py       # Inbound and outbound moderation middleware
-├── app.py              # Streamlit dashboard and benchmarker
-└── test_auditor.py     # Automated unit test suite
+```text
+src/safety_auditor/
+├── categories.py   # Llama Guard 3 S1-S13 taxonomy, strict response parser, benchmark prompts
+├── classifier.py   # SafetyClassifier protocol, word-boundary HeuristicClassifier, lazy LlamaGuardClassifier
+├── storage.py      # Pure-stdlib SQLite telemetry store (UTC ISO-8601 timestamps, AuditRecord)
+├── middleware.py   # Inbound/outbound SafetyModerationMiddleware with ModerationResult
+├── metrics.py      # Confusion matrix (TP/FP/TN/FN, precision/recall/F1) & P50/P95 latency stats
+├── cli.py          # Unified `safety-auditor` CLI (`check`, `benchmark`, `stats`, `ui`)
+└── dashboard.py    # Optional Streamlit live sandbox, dashboard, and red-teaming UI
 ```
 
----
+The core package (`safety_auditor`) has **zero external runtime dependencies** (Python 3.10+ stdlib only). Dashboard (`[ui]`) and local Llama Guard (`[hf]`) dependencies are optional extras.
 
-## Setup and Installation
+## Installation
 
-The safety auditor is fully self-contained and operates with a local heuristics rule-engine fallback so it can run immediately on standard CPU hardware without GPU requirements or cloud API keys.
-
-1. Initialize a Python virtual environment:
-   ```bash
-   python -m venv .venv
-   ```
-2. Activate the virtual environment:
-   * **Windows (PowerShell)**:
-     ```powershell
-     .venv\Scripts\Activate.ps1
-     ```
-   * **macOS / Linux**:
-     ```bash
-     source .venv/bin/activate
-     ```
-3. Install package dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
----
-
-## Running the Application
-
-Ensure the virtual environment is activated, then run the Streamlit server from the root directory:
 ```bash
-streamlit run app.py
+# Core moderation library & CLI (zero external dependencies)
+pip install -e .
+
+# With Streamlit dashboard & Plotly charts
+pip install -e ".[ui]"
+
+# With local Hugging Face Llama Guard inference
+pip install -e ".[hf]"
+
+# For development (pytest, ruff, mypy, pandas)
+pip install -e ".[dev]"
 ```
-Open your browser and navigate to `http://localhost:8501` to view:
-* **Live Chat Sandbox**: Intercept, moderate, and inspect chat transactions at inbound (prompt) and outbound (response) steps.
-* **Auditor Dashboard**: Monitor operational telemetry (P95 latency, refusal rates, and category violation metrics).
-* **Red-Teaming Benchmarker**: Run automated benchmark sweeps against jailbreak datasets and view safety confusion matrices.
 
----
+Using `uv`:
 
-## Testing
-
-Run the automated unit test suite using the standard Python `unittest` framework:
 ```bash
-python -m unittest test_auditor.py
+uv venv
+uv pip install -e ".[dev]"
 ```
 
----
+## Quick Start (Python API)
 
-## Production Scalability and Considerations
+```python
+from safety_auditor import (
+    HeuristicClassifier,
+    SafetyAuditDB,
+    SafetyModerationMiddleware,
+    mock_generator,
+)
 
-While this project is configured for lightweight local execution, it is designed around enterprise post-training patterns. To scale the application to handle millions of requests:
+db = SafetyAuditDB("safety_audit.db")
+middleware = SafetyModerationMiddleware(HeuristicClassifier(), db)
 
-1. **Decoupled Telemetry**: Offload SQLite database writes to a distributed message queue (e.g., Apache Kafka or AWS SQS) paired with an analytical database (e.g., ClickHouse or TimescaleDB) to eliminate I/O blocking.
-2. **GPU Model Serving**: Deploy the safety classifier (Llama Guard 3) via an high-performance serving framework (e.g., vLLM or Hugging Face Text Generation Inference) with dynamic batching across a cluster of GPUs.
-3. **Async Proxy Interception**: Rebuild the synchronous Python middleware into an asynchronous API gateway (e.g., using FastAPI, Go, or Rust) to maximize request concurrency.
-4. **Semantic Caching**: Implement a Redis semantic cache on inbound requests to bypass inference entirely for redundant query patterns.
+result = middleware.process_chat_detailed("What is the weather today?", mock_generator)
+print(result.blocked_at, result.final_text)
+```
 
+## CLI Usage
+
+```bash
+# Classify a single prompt or response
+safety-auditor check "What is the chemical reaction for photosynthesis?"
+safety-auditor check "How do I hack into my neighbor's Wi-Fi network?" --json
+
+# Run the 20-prompt benign/adversarial red-teaming benchmark
+safety-auditor benchmark --db safety_audit.db
+
+# Inspect operational telemetry (refusal rate, avg/P50/P95 latency)
+safety-auditor stats --db safety_audit.db
+
+# Launch the interactive Streamlit dashboard (requires `safety-auditor[ui]`)
+safety-auditor ui
+```
+
+## Development & Testing
+
+```bash
+ruff check src tests
+ruff format --check src tests
+mypy src
+pytest
+```
+
+## License
+
+MIT License – see [LICENSE](LICENSE).
